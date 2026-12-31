@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+title: "Structural Encoding Barriers for Quantum LDPC Codes: Lean 4 Formalization"
+message: "If you use this Lean 4 formalization or accompanying manuscript, please cite the repository and preprint."
+type: software
+repository-code: "https://github.com/sjbevins/qldpc-encoding-barriers-lean4"
+url: "https://github.com/sjbevins/qldpc-encoding-barriers-lean4"
+authors:
+  - family-names: Bevins
+    given-names: Samuel
+    affiliation: "Department of Physics, William & Mary"
+  - family-names: Bidav
+    given-names: Yunus
+    affiliation: "Independent Researcher"
+license: Apache-2.0
+version: "1.0.0"
+date-released: "2026-12-30"
+keywords:
+  - quantum error correction
+  - quantum LDPC codes
+  - encoding complexity
+  - expander graphs
+  - Lean 4
+  - formal verification
+preferred-citation:
+  type: article
+  title: "Structural Encoding Barriers for Quantum LDPC Codes: Machine-Verified Layer Bounds, Gap Lower Bounds, and Depth-Gate Trade-Offs"
+  authors:
+    - family-names: Bevins
+      given-names: Samuel
+      affiliation: "Department of Physics, William & Mary"
+    - family-names: Bidav
+      given-names: Yunus
+      affiliation: "Independent Researcher"
+  year: 2026
+  notes: "Preprint bundled at manuscript/main.pdf."

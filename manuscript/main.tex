@@ -1,0 +1,799 @@
+\documentclass[aps,prx,10pt,twocolumn,superscriptaddress,longbibliography,floatfix]{revtex4-2}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\usepackage[colorlinks=true,linkcolor=blue!70!black,citecolor=teal!70!black,urlcolor=blue!70!black]{hyperref}
+
+\usepackage{etoolbox}
+\apptocmd{\thebibliography}{\raggedright\setlength{\rightskip}{4pt plus 2em}}{}{}
+\setlength{\emergencystretch}{2.2em}
+\expandafter\def\expandafter\UrlBreaks\expandafter{\UrlBreaks\do\_\do\-\do\/\do\.}
+
+% Restrained APS / PRX Quantum figure palette
+\definecolor{slate}{RGB}{51,65,85}
+\definecolor{slatelight}{RGB}{241,245,249}
+\definecolor{tealacc}{RGB}{15,118,110}
+\definecolor{teallight}{RGB}{240,253,250}
+\definecolor{amberacc}{RGB}{180,83,9}
+\definecolor{amberlight}{RGB}{255,251,235}
+\definecolor{rulegray}{RGB}{148,163,184}
+\definecolor{textmuted}{RGB}{71,85,105}
+
+\newtheoremstyle{prxplain}{6pt}{6pt}{\itshape}{}{\bfseries}{.}{0.5em}{\thmname{#1}\thmnumber{ #2}\thmnote{ \textup{(#3)}}}
+\newtheoremstyle{prxdef}{6pt}{6pt}{\normalfont}{}{\bfseries}{.}{0.5em}{\thmname{#1}\thmnumber{ #2}\thmnote{ \textup{(#3)}}}
+\newtheoremstyle{prxrem}{5pt}{5pt}{\normalfont}{}{\itshape}{.}{0.5em}{\thmname{#1}\thmnumber{ #2}\thmnote{ (#3)}}
+
+\theoremstyle{prxplain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+
+\theoremstyle{prxdef}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{prxrem}
+\newtheorem{remark}{Remark}[section]
+
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\GL}{\mathrm{GL}}
+\newcommand{\wt}{\operatorname{wt}}
+\newcommand{\nnz}{\operatorname{nnz}}
+\newcommand{\rowwt}{\operatorname{rowWt}}
+\newcommand{\colwt}{\operatorname{colWt}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\rowsp}{\operatorname{rowsp}}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\Id}{\mathbb{I}}
+\newcommand{\Fr}{\mathrm{Fr}}
+\newcommand{\CNOT}{\mathrm{CNOT}}
+
+\begin{document}
+
+\title{Structural Encoding Barriers for Quantum LDPC Codes:\texorpdfstring{\\}{ }
+Machine-Verified Layer Bounds, Gap Lower Bounds, and Depth--Gate Trade-Offs}
+
+\author{Samuel Bevins}
+\affiliation{Department of Physics, William \& Mary, Williamsburg, Virginia 23185, USA}
+
+\author{Yunus Bidav}
+\affiliation{Independent Researcher}
+
+\date{December 30, 2026}
+
+\begin{abstract}
+Asymptotically good quantum low-density parity-check (qLDPC) codes achieve constant rate, linear distance, and bounded check weight, yet whether they admit $O(N)$-gate, $O(\log N)$-depth unitary encoders remains open, with Zhu, Lin, Zheng, and Wang~(arXiv:2612.26879) reaching $N(\log N)^{1/2+o(1)}$ gates in $\Theta(\log N)$ depth.
+Here we unify and formally verify in Lean~4 four structural barriers on candidate encoders, led by two new algebraic bounds.
+First, an expansion-vs-factorization cancellation lemma and Frobenius witnesses in mixed-type commutative monomial algebras force any $h$-layer block pivot on a weakly $(\kappa,\sigma)$-expanding check matrix of column weight at most $D$ and unit weights at most $w$ to satisfy $\sigma<(w^3/\kappa^2)(1+D/\kappa)^h$, excluding long accumulators from the final $\Theta(\log n)$ layers.
+Second, every approximate lower-triangular form of a weakly $(\kappa,\alpha n)$-expanding matrix with nontrivial kernel has Richardson--Urbanke gap $g>\kappa(\alpha n-1)/\max(D,2)-1$ for all orderings.
+We pair these with a quantitative generalized syndrome-inverter density bound (and the textbook CSS non-projection proposition), exact Abel-summation depth--gate--distance bounds that are superlinear for $T=\log_2 n+o(\log\log n)$ and linear above $\log_2 n+\log_2\log_2 n$ (plus a hybrid one-qubit bottleneck proposition), and an elementary cyclic-feedback rewriting proposition with at most $(w-1)N$ feedback wires.
+All twelve formalized theorems and propositions share one Lean~4 vocabulary with standard axioms only.
+\end{abstract}
+
+\maketitle
+
+% ==============================================================================
+\section{Introduction}
+\label{sec:intro}
+% ==============================================================================
+
+A central achievement of modern quantum coding theory is the explicit construction of asymptotically good binary Calderbank--Shor--Steane (CSS)~\cite{CalderbankShor1996,Steane1996} quantum low-density parity-check (qLDPC) codes~\cite{PanteleevKalachev2022,LeverrierZemor2022,DinurHsiehLinVidick2023}: families on $N\to\infty$ physical qubits with constant logical dimension $K=\Theta(N)$, linear $X$- and $Z$-distances $d_X,d_Z=\Theta(N)$, and uniformly bounded check weights and qubit degrees $w,q=O(1)$.
+While classical expander codes~\cite{SipserSpielman1996,Spielman1996} and good quantum codes without locality constraints~\cite{WillsLinZhangHsieh2026,Zhang2026} admit $O(N)$-gate, $O(\log N)$-depth encoders, the optimal unitary encoding complexity of good qLDPC codes has lagged behind.
+In December~2026, Zhu, Lin, Zheng, and Wang~\cite{ZhuLinZhengWang2026} constructed explicit good qLDPC codes with zero-ancilla coherent encoders using $N(\log N)^{1/2+o(1)}$ gates in optimal $\Theta(\log N)$ depth.
+
+Nevertheless, the question posed as Open Problem~3 in~\cite{WillsLinZhangHsieh2026} (and tracked as QIQCOP problem~\texttt{op\_62c9d73ced040f87}~\cite{QIQCOP_op62c9}) remains strictly \textbf{open}:
+\begin{quote}
+\emph{Does there exist an infinite family of asymptotically good binary CSS qLDPC codes admitting unitary encoding circuits with $O(N)$ gates and $O(\log N)$ depth?}
+\end{quote}
+The construction of~\cite{ZhuLinZhengWang2026} reduces the gate-count overhead above linear size from the stabilizer baseline $O(N^2/\log N)$~\cite{CleveGottesman1997,AaronsonGottesman2004,PatelMarkovHayes2008} down to $(\log N)^{1/2+o(1)}$.
+In classical coding theory, bounded-depth encoding lower bounds relate circuit complexity to minimum distance~\cite{BazziMitter2005,GalHansenKouckyPudlakViola2013}; yet because good classical expander codes admit linear-size, logarithmic-depth encoders~\cite{Spielman1996}, proving unconditional superlinear lower bounds for \emph{explicit} sparse-check inversion in logarithmic depth encounters Valiant's 1977 rigidity barrier~\cite{Valiant1977}.
+Determining whether the remaining $(\log N)^{1/2+o(1)}$ quantum overhead is fundamental or removable therefore requires separating genuinely impossible encoding strategies from viable acyclic mechanisms.
+
+\subsection{Contribution Hierarchy and Four Structural Barriers}
+
+This paper presents four elementary, fully machine-verified structural barriers built over a single shared $\F_2$ linear-algebra and layered-circuit vocabulary in Lean~4.
+Our two primary technical contributions are the \textbf{Accumulate Layer Barrier} (Theorem~\ref{thm:accumulate}) and the \textbf{Direct Richardson--Urbanke Gap} (Theorem~\ref{thm:ru_gap}); we pair them with quantitative stabilizer-density bounds (Theorems~\ref{thm:syndrome_dense}--\ref{thm:syndrome_cols}), finite-depth Abel-summation uncertainty bounds (Theorems~\ref{thm:unc_cap}--\ref{thm:unc_uncap}), and supporting propositions formalizing textbook or elementary observations:
+
+\begin{enumerate}
+  \item \textbf{Expansion forbids accumulators} (Sec.~\ref{sec:pillar3}, headline theorem).
+  Classical linear-time encoders for sparse codes often invert pivot blocks via repeat--accumulate prefix sums or cyclic per-coset recurrences.
+  For a weakly $(\kappa,\sigma)$-expanding check matrix $A$, the Cancellation Lemma (Lemma~\ref{lem:cancel}) forces every factorized block $M=FT$ to satisfy either $\wt(T^{-1}y)>\sigma$ or $\kappa\,\wt(T^{-1}y)\le\wt(Fy)$.
+  Combining this with Frobenius witnesses $f^{2^t-1}$ inside mixed-type commutative monomial algebras (covering truncated polynomial rings, accumulators, and all finite abelian group algebras) yields Theorem~\ref{thm:accumulate}: $\sigma<(w^3/\kappa^2)(1+D/\kappa)^h$, excluding long accumulators from the final $\Theta(\log n)$ pivot layers.
+
+  \item \textbf{Ordering-independent Richardson--Urbanke gap} (Sec.~\ref{sec:pillar4}, headline theorem).
+  Approximate lower triangulation~\cite{RichardsonUrbanke2001} encodes in time $O(n+g^2)$, where $g$ is the gap.
+  While~\cite{RichardsonUrbanke2001} already observed linear gaps for random regular ensembles, Theorem~\ref{thm:ru_gap} gives a universal, worst-case, ordering-independent bound $g>\kappa(\alpha n-1)/\max(D,2)-1$ purely from weak $(\kappa,\alpha)$-expansion.
+  We also state the elementary cyclic-feedback rewriting observation (Proposition~\ref{thm:cyclic}): every $w$-row-sparse invertible matrix $P\in\GL_N(K)$ rewrites as a unique-solution cyclic linear feedback system with at most $(w-1)N$ feedback wires, illustrating why feedback-oblivious static methods cannot break Valiant's barrier~\cite{Valiant1977}.
+
+  \item \textbf{Density and dual non-localization} (Sec.~\ref{sec:pillar1}).
+  Quantifying the stabilizer-coding folklore that sparse checks cannot admit sparse destabilizers, Theorems~\ref{thm:syndrome_dense} and~\ref{thm:syndrome_cols} prove that every generalized inverse $R$ ($HRH=H$) of a $w$-row-sparse check basis has $\nnz(R)\ge K(d-1)/w$ ($\Omega(N^2)$ for good qLDPC codes), concentrated in at least $K/w$ columns of weight $\ge\lceil(d-1)/q\rceil$.
+  Proposition~\ref{thm:no_proj} formalizes the textbook CSS duality observation that for $d_Z\ge 2$, no coordinate-projection left-inverse exists.
+
+  \item \textbf{Finite-depth encoding uncertainty} (Sec.~\ref{sec:pillar2}).
+  Classical Abel summation over causal light cones yields $G_2\ge\Phi_{\mathrm{cap}}(k,d,T)\ge d-1$ (Theorem~\ref{thm:unc_cap}), the closed-form bound $G_2\ge k((s^*+1)d-2^{s^*})/2^{T+1}\ge kd\log_2 d/2^{T+1}$ (Theorem~\ref{thm:unc_uncap}), and a two-cut refinement (Proposition~\ref{thm:unc_twocut}).
+  Theorem~\ref{thm:unc_uncap} yields $\Omega(n\log n)$ gates at ultra-minimal depth $T=\log_2 n+o(\log\log n)$ and becomes linear above $\log_2 n+\log_2\log_2 n$ (hence vacuous for $T=c\log_2 n$, $c>1$).
+  Proposition~\ref{thm:gb_bottleneck} records the elementary one-qubit group-root bottleneck for grouped-butterfly encoders ($d\le 2^\Delta$ for $k>n/2^\Delta$).
+\end{enumerate}
+
+\subsection{Formalization Scope and Proof-Route Alignment}
+
+Table~\ref{tab:scope} summarizes the four pillars and their formalization status in the standalone Lean~4 package \texttt{QLDPCEncodingBarriers} (\texttt{leanprover/lean4:v4.36.0}, Mathlib4 commit \texttt{fc4f59e5}).
+Every proof in Sections~\ref{sec:pillar1}--\ref{sec:pillar4} was simplified before formalization and is presented in strict 1-to-1 correspondence with the Lean~4 modules.
+The exact mapping from theorem labels to Lean declarations, together with minor bookkeeping bridges (subtype encodings, decidability instances, and \texttt{ComplexOrder} scoping), is cataloged in Appendix~\ref{app:correspondence}.
+Two background results cited for physical motivation---quantum partial-trace erasure decoupling (Lemma~\ref{lem:erasure_decoupling}) and the full DAG Certificate Lemma (Remark~\ref{rem:cert_dag})---are explicitly marked as prose-only.
+The Lean~4 formalization is available at
+\begin{center}\vspace{-4pt}
+{\scriptsize\url{https://github.com/sjbevins/qldpc-encoding-barriers-lean4}}\textup{.}
+\vspace{-4pt}\end{center}
+
+\begin{table}[t]
+\centering
+\caption{Overview of the four pillars and Lean~4 formalization scope (\texttt{Challenge.lean}: 274 lines, Mathlib-only; zero \texttt{sorry} in \texttt{Solution.lean}; axioms strictly \texttt{[propext, Classical.choice, Quot.sound]}). \emph{Hybrid} entries verify the algebraic statement in Lean~4 while the circuit interpretation is prose-only.}
+\label{tab:scope}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Pillar / Result} & \textbf{Headline bound} & \textbf{Status} \\
+\midrule
+P1: Thm.~\ref{thm:syndrome_dense} & $K(d-1)\le w\,\nnz(R)$ & Lean~4 \\
+P1: Thm.~\ref{thm:syndrome_cols} & $\ge K/w$ heavy cols of $R$ & Lean~4 \\
+P1: Prop.~\ref{thm:no_proj} & No coord.\ proj.\ left-inv. & Lean~4 \\
+\midrule
+P2: Lem.~\ref{lem:erasure_decoupling} & Operational erasure floor & Prose \\
+P2: Thm.~\ref{thm:unc_cap} & $d-1\le\Phi_{\mathrm{cap}}\le G_2$ & Lean~4 \\
+P2: Thm.~\ref{thm:unc_uncap} & $kd\log_2 d/2^{T+1}\le G_2$ & Lean~4 \\
+P2: Prop.~\ref{thm:unc_twocut} & Two-cut refinement & Lean~4 \\
+P2: Prop.~\ref{thm:gb_bottleneck}(1,2) & $d\le 2^\Delta$ (alg.\ core in Lean) & Hybrid \\
+\midrule
+P3: Lem.~\ref{lem:cancel} & Cancellation dichotomy & Lean~4 \\
+P3: Thm.~\ref{thm:accumulate} & $\sigma<(w^3/\kappa^2)(1+D/\kappa)^h$ & Lean~4 \\
+\midrule
+P4: Thm.~\ref{thm:ru_gap} & $g>\kappa(\alpha n-1)/\max(D,2)-1$ & Lean~4 \\
+P4: Rem.~\ref{rem:cert_dag} & Spacetime certificate note & Prose \\
+P4: Prop.~\ref{thm:cyclic} & $\nnz(B)\le(w-1)N$ & Hybrid \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Shared Notation and Unified Model}
+\label{sec:notation}
+% ==============================================================================
+
+To make all four barriers directly comparable, we state them over a single minimal vocabulary of sparse binary matrices, subspaces, and disjoint two-qubit gate layers.
+All linear algebra takes place over $\F_2$, except Proposition~\ref{thm:cyclic}, which holds over an arbitrary field $K$.
+In characteristic~$2$, $x+x=0$ and every nonzero $x\in\F_2$ equals~$1$.
+Table~\ref{tab:notation} summarizes our notation.
+
+\begin{definition}[Weak Expansion and CSS Parameters]
+Let $H_X\in\F_2^{m_X\times N}$ and $H_Z\in\F_2^{m_Z\times N}$ satisfy $H_X H_Z^T=0$, with stabilizer spaces $S_X=\rowsp(H_X)\subseteq\ker(H_Z)$ and $S_Z=\rowsp(H_Z)\subseteq\ker(H_X)$, logical dimension $K=\dim\ker(H_Z)-\dim S_X$, and distances $d_X=\min\{\wt(x):x\in\ker(H_Z)\setminus S_X\}$ and $d_Z=\min\{\wt(z):z\in\ker(H_X)\setminus S_Z\}$.
+A matrix $A\in\F_2^{m\times n}$ is \emph{weakly $\kappa$-expanding up to scale $\sigma$} ($\kappa>0$, $\sigma\in\R$) if $\kappa\,\wt(x)\le\wt(Ax)$ for every $x\in\F_2^n\setminus\{0\}$ with $\wt(x)\le\sigma$.
+(Lossless $(\alpha,\varepsilon)$-expanders of bit degree $D$ with $\varepsilon<1/2$ satisfy weak $(1-2\varepsilon)D$-expansion up to scale $\alpha n$ via unique-neighbor counting~\cite{SipserSpielman1996,Capalbo2002,HsiehLubotzkyMohantyReinerZhang2025}.)
+\end{definition}
+
+\begin{definition}[Entangling Layers and Light Cones]
+On $N$ wires $[N]$, an \emph{entangling layer} $L$ is a list of wire pairs $(u,v)$ whose flattened list of endpoints has no duplicates (so every gate acts on two distinct wires and gates within $L$ are pairwise disjoint).
+A circuit $C=(L_1,\dots,L_T)$ has depth $T=|C|$ and two-qubit gate count $G_2(C)=\sum_{t=1}^T |L_t|$.
+One gate $p=(u,v)$ updates a wire subset $S\subseteq[N]$ to $S\cup\{u,v\}$ if $\{u,v\}\cap S\neq\emptyset$, and leaves $S$ unchanged otherwise.
+Composing across $L_1,\dots,L_m$ from $\{j\}$ defines the forward cone $L_m(j)$, and composing backward across $L_T,\dots,L_{m+1}$ from $\{o\}$ defines the backward cone $F_m(o)$.
+A circuit satisfies the \emph{light-cone floor} $(k,n,d)$ (with $1\le k\le n\le N$) if $|L_T(j)\cap[n]|\ge d$ for every $j\in[k]$.
+\end{definition}
+
+\begin{table}[t]
+\centering
+\caption{Unified mathematical notation shared across Sections~\ref{sec:pillar1}--\ref{sec:pillar4}. Lean~4 identifiers appear in Appendix~\ref{app:correspondence}.}
+\label{tab:notation}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\begin{tabular}{@{}lp{5.85cm}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} \\
+\midrule
+$\wt(v)$ & Hamming weight $|\{i : v_i \neq 0\}|$ \\
+$\nnz(A)$ & Number of nonzero entries $|\{(i,j) : A_{ij}\neq 0\}|$ \\
+$\rowwt(A,i)$ & Hamming weight of row $i$ of $A$ \\
+$\colwt(A,j)$ & Hamming weight of column $j$ of $A$ \\
+$\iota_e(y)$ & Zero-extension of $y$ along injection $e$ \\
+$\pi_J$ & Coordinate projection onto $J:[r]\hookrightarrow[N]$ \\
+$S_X, C_X$ & $\rowsp(H_X)=\operatorname{im}(H_X^T)$ and $\ker(H_Z)$ \\
+$S_Z, C_Z$ & $\rowsp(H_Z)=\operatorname{im}(H_Z^T)$ and $\ker(H_X)$ \\
+$(\kappa,\sigma)$-exp. & $\kappa\,\wt(x)\le\wt(Ax)$ for $x\neq 0$, $\wt(x)\le\sigma$ \\
+$L$, $G_2(C)$, $T$ & Disjoint 2-qubit layer, total gates, depth \\
+$L_m(j)$, $F_m(o)$ & Forward / backward causal cones at cut $m$ \\
+$b_m^+$, $s^*$ & $\max(0,kd/2^{T-m}-k)$ and $\lceil\log_2 d\rceil$ \\
+$\mathcal{A},\mathcal{B}$, $\Fr$ & Commutative monomial $\F_2$-algebra, basis, $a^2$ \\
+$U,\pi,g$ & Triangulated rows, pivots, gap $m-|U|$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Pillar 1: Syndrome-Inverter Density and Dual Non-Localization}
+\label{sec:pillar1}
+% ==============================================================================
+
+A generalized inverse of $H\in\F_2^{m\times N}$ is any matrix $R\in\F_2^{N\times m}$ obeying $HRH=H$; when $H$ has full row rank this reduces to $HR=\Id_m$, so the columns of $R$ serve as pure errors (destabilizers) for the checks of $H$.
+Qualitatively, it is folklore in stabilizer and LDPC coding~\cite{Gottesman1997,AaronsonGottesman2004} that codes with linear distance cannot admit $O(1)$-weight destabilizers (otherwise projecting standard basis vectors via $P=\Id_N+RH$ produces low-weight logicals), mirroring classical generator-matrix density intuition.
+Theorems~\ref{thm:syndrome_dense} and~\ref{thm:syndrome_cols} sharpen this folklore into exact, degenerate-CSS-compatible ($S_X\le\ker H$) quantitative bounds for arbitrary generalized inverses $HRH=H$, as illustrated in Fig.~\ref{fig:pillar1}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  q/.style={circle,draw=slate,fill=slatelight,thick,minimum size=20pt,inner sep=1pt,font=\footnotesize},
+  c/.style={rectangle,draw=tealacc,fill=teallight,thick,minimum size=18pt,inner sep=1pt,font=\footnotesize},
+  box/.style={rectangle,rounded corners=2.5pt,draw=amberacc,fill=amberlight,thick,minimum width=2.6cm,minimum height=0.66cm,font=\footnotesize},
+  lbl/.style={font=\footnotesize,color=textmuted},
+  arr/.style={-{Stealth[length=4.5pt]},thick,slate}
+]
+  \node[lbl] at (0.4,1.35) {qubit};
+  \node[lbl] at (2.4,1.35) {checks $c$};
+  \node[lbl] at (5.75,1.35) {columns of $R$};
+
+  \node[q] (qi) at (0.4,0) {$i$};
+  \node[c] (c1) at (2.4,0.68) {$c_1$};
+  \node[c] (c2) at (2.4,-0.68) {$c_2$};
+  \node[box] (r1) at (5.75,0.68) {$\supp R_{:,c_1}$};
+  \node[box] (r2) at (5.75,-0.68) {$\supp R_{:,c_2}$};
+
+  \draw[thick,slate] (qi) -- node[above,sloped,font=\footnotesize,color=textmuted]{$H$} (c1);
+  \draw[thick,slate] (qi) -- node[below,sloped,font=\footnotesize,color=textmuted]{$H$} (c2);
+  \draw[arr] (c1) -- node[above=2pt,font=\footnotesize,color=textmuted]{$R$} (r1);
+  \draw[arr] (c2) -- node[below=2pt,font=\footnotesize,color=textmuted]{$R$} (r2);
+\end{tikzpicture}
+\caption{Projector mechanism of Theorem~\ref{thm:syndrome_dense}. Each qubit $i\in I_0$ triggers its incident checks $C(i)=\{c:H_{ci}=1\}$ and adds the corresponding columns of $R$ to form $Pe_i=e_i+\sum_{c\in C(i)}R_{:,c}\in\ker H\setminus S_X$, so $d-1\le\sum_{c\in C(i)}\colwt(R,c)$. Double counting over $(i,c)$ charges each column of $R$ at most $w$ times.}
+\label{fig:pillar1}
+\end{figure}
+
+\begin{lemma}[Syndrome Projector Setup]
+\label{lem:proj_setup}
+Let $H\in\F_2^{m\times N}$, $S_X\le\ker H$, and $R\in\F_2^{N\times m}$ satisfy $HRH=H$.
+Set $P:=\Id_N+RH$ and $I_0:=\{i\in[N]:Pe_i\notin S_X\}$. Then:
+(i)~$Pv\in\ker H$ for all $v\in\F_2^N$;
+(ii)~$\dim(\ker H)-\dim(S_X)\le |I_0|$; and
+(iii)~for every $i\in[N]$, $\wt(Pe_i)\le 1+\sum_{c:\,H_{ci}\neq 0}\colwt(R,c)$.
+\end{lemma}
+
+\begin{proof}
+(i)~In $\F_2$, $HP=H+HRH=H+H=0$, so $H(Pv)=0$.
+(ii)~If $v\in\ker H$, then $Pv=v+R(Hv)=v=\sum_i v_i Pe_i$.
+Terms with $i\notin I_0$ lie in $S_X$ and terms with $i\in I_0$ lie in $S:=\operatorname{span}\{Pe_i:i\in I_0\}$, so $\ker H\le S_X\sqcup S$.
+Submodularity of dimension gives $\dim(\ker H)\le\dim(S_X)+\dim(S)\le\dim(S_X)+|I_0|$.
+(iii)~Since $H_{ci}\neq 0\iff H_{ci}=1$ over $\F_2$, we have $Pe_i=e_i+\sum_{c:\,H_{ci}\neq 0} R_{:,c}$; subadditivity of Hamming weight together with $\wt(e_i)=1$ gives the bound.
+\end{proof}
+
+\begin{theorem}[Syndrome-Inverter Density]
+\label{thm:syndrome_dense}
+Under Lemma~\ref{lem:proj_setup}, if $\rowwt(H,c)\le w$ for all $c$ and $\wt(x)\ge d$ for all $x\in\ker H\setminus S_X$, then
+\begin{equation}
+  \bigl(\dim(\ker H)-\dim(S_X)\bigr)(d-1) \;\le\; w\,\nnz(R).
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+For each $i\in I_0$, $Pe_i\in\ker H\setminus S_X$, so $d-1\le\wt(Pe_i)-1\le\sum_{c:\,H_{ci}\neq 0}\colwt(R,c)$ by Lemma~\ref{lem:proj_setup}(i,iii).
+Summing over $i\in I_0$, applying Lemma~\ref{lem:proj_setup}(ii), and exchanging the order of summation yields
+\begin{align*}
+  |I_0|(d-1)
+  &\le \sum_{c\in[m]} |\{i\in I_0: H_{ci}\neq 0\}|\,\colwt(R,c) \\
+  &\le \sum_{c\in[m]} w\,\colwt(R,c) = w\,\nnz(R). \qedhere
+\end{align*}
+\end{proof}
+
+\begin{theorem}[Heavy Columns]
+\label{thm:syndrome_cols}
+Under Theorem~\ref{thm:syndrome_dense}, suppose additionally that $\colwt(H,i)\le q$ for all $i$, with $q\ge 1$ and $d\ge 2$.
+Set $t:=\lceil(d-1)/q\rceil$. Then
+\begin{equation}
+\begin{aligned}
+  &\dim(\ker H)-\dim(S_X) \\
+  &\qquad \le w\,\bigl|\{c\in[m]:\colwt(R,c)\ge t\}\bigr|.
+\end{aligned}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Note $t\ge 1$ and $q(t-1)<d-1$, so $1+q(t-1)<d$.
+Let $\mathcal{H}:=\{c:\colwt(R,c)\ge t\}$ and $U:=\bigcup_{c\in\mathcal{H}}\{i:H_{ci}\neq 0\}$.
+If $i\in[N]\setminus U$, every $c$ with $H_{ci}\neq 0$ satisfies $\colwt(R,c)\le t-1$; by Lemma~\ref{lem:proj_setup}(iii), $\wt(Pe_i)\le 1+q(t-1)<d$, forcing $Pe_i\in S_X$ and hence $i\notin I_0$.
+Thus $I_0\subseteq U$, so $|I_0|\le|U|\le\sum_{c\in\mathcal{H}}\rowwt(H,c)\le w|\mathcal{H}|$.
+Combine with Lemma~\ref{lem:proj_setup}(ii).
+\end{proof}
+
+\begin{remark}[Sharpness and Consequences]
+For $H=(1,\dots,1)\in\F_2^{1\times n}$, $S_X=0$, $k=n-1$, $d=2$, $w=n$, and $R=e_1$ gives $w\,\nnz(R)=n\ge n-1$, so the factor $1/w$ in Theorem~\ref{thm:syndrome_dense} is tight at $d=2$.
+For any good qLDPC family ($K,d=\Theta(N)$, $w,q=O(1)$), both classical linear feed-forward preparation rules ($H_XRH_X=H_X$) and the destabilizer block of any encoder outputting a sparse check basis require $\nnz(R)=\Omega(N^2)$ with $\Omega(N)$ columns of weight $\Omega(N)$.
+\end{remark}
+
+\begin{proposition}[No Coordinate-Projection\hfil\break\mbox{Left-Inverse}]
+\label{thm:no_proj}
+Let $H_X\in\F_2^{m_X\times N}$, $H_Z\in\F_2^{m_Z\times N}$, and let $E=[E_S\mid E_L]$ with $E_S\in\F_2^{N\times r_X}$ and $E_L\in\F_2^{N\times k}$ satisfy $\operatorname{im}(E_S)=\rowsp(H_X)$ and $H_Z E_L=0$.
+Suppose every $z\in\ker(H_X)\setminus\rowsp(H_Z)$ has $\wt(z)\ge d_Z$.
+\begin{enumerate}
+  \item If $D_S\in\F_2^{r_X\times N}$ and $D_L\in\F_2^{k\times N}$ satisfy $D_S E_S=\Id_{r_X}$, $D_S E_L=0$, $D_L E_S=0$, and $D_L E_L=\Id_k$, then for every nonzero $u\in\F_2^k$, $z:=D_L^T u$ satisfies $H_X z=0$, $z\notin\rowsp(H_Z)$, and $\wt(z)\ge d_Z$.
+  \item If $k\ge 1$ and $d_Z\ge 2$, then no injection $J:[r_X+k]\hookrightarrow[N]$ satisfies $\pi_J E=\Id_{r_X+k}$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+This formalizes the standard CSS duality fact that any logical left-inverse yields nontrivial $Z$-logical operators and hence no systematic (coordinate-projection) left-inverse exists when $d_Z\ge 2$~\cite{CalderbankShor1996,Steane1996,Gottesman1997,CleveGottesman1997}.
+(1)~Every row $h$ of $H_X$ lies in $\rowsp(H_X)=\operatorname{im}(E_S)$, say $h=E_S v$.
+Then $\langle h, D_L^T u\rangle=\langle D_L E_S v, u\rangle=0$, so $H_X z=0$.
+If $z=H_Z^T w$, then $u=(D_L E_L)^T u=E_L^T z=(H_Z E_L)^T w=0$ (as $H_Z E_L=0$), contradicting $u\neq 0$.
+Hence $z\in\ker(H_X)\setminus\rowsp(H_Z)$ and $\wt(z)\ge d_Z$.
+(2)~Splitting the rows of $\pi_J$ into $D_S$ (first $r_X$) and $D_L$ (last $k$) yields the block equations of~(1).
+Applying~(1) to $u=e_1\in\F_2^k$ produces $z=D_L^T e_1=e_{J(r_X+1)}$ of weight $1<2\le d_Z$, a contradiction.
+\end{proof}
+
+% ==============================================================================
+\section{Pillar 2: Finite-Depth Encoding Uncertainty and Grouped-Butterfly Bottleneck}
+\label{sec:pillar2}
+% ==============================================================================
+
+Whereas Pillar~1 constrains algebraic representations of the check basis, Pillar~2 limits \emph{any} layered circuit---even one built from arbitrary two-qubit unitaries in $U(4)$ and pre-entangled ancillas.
+The key observation is that a logical qubit whose causal light cone reaches fewer than $d$ physical qubits can be erased completely without leaving a trace on the rest of the code; counting how many gates are needed to grow all $k$ light cones simultaneously yields sharp depth--gate--distance uncertainty relations.
+
+\begin{lemma}[Operational Erasure Decoupling; Folklore, Prose]
+\label{lem:erasure_decoupling}
+Let $U=L_T^{(1)} E_T\cdots E_1 L_0^{(1)}$ be a depth-$T$ circuit of disjoint two-qubit unitaries in $U(4)$ and single-qubit unitaries on $N=n+a$ qubits encoding a quantum code of erasure distance $\ge d$ on $[n]$ from $k$ logical inputs $[k]$ with arbitrary fixed (possibly mixed or pre-entangled with an untouched receiver $B_{\mathrm{EA}}$) state on $[N]\setminus[k]$.
+By standard erasure-decoupling and light-cone arguments~\cite{KnillLaflamme1997,GrasslBethPellizzari1997,BravyiHastingsVerstraete2006,BravyiTerhal2009,Eldar2021,ZhuLinZhengWang2026}, for any $j\in[k]$, the Heisenberg operator $O_j=U(X_j\otimes\Id)U^\dagger$ acts trivially outside $L_T(j)$, so erasing $S_j:=L_T(j)\cap[n]$ leaves $\rho_0=|0\rangle\langle 0|_j\otimes\tau_{\setminus j}$ and $\rho_1=X_j\rho_0 X_j^\dagger$ strictly indistinguishable: $\Tr_{S_j}(\mathcal{E}(\rho_1))=\Tr_{S_j}(\mathcal{E}(\rho_0))$.
+Hence $|L_T(j)\cap[n]|\ge d$ for all $j\in[k]$, i.e., $C$ obeys the light-cone floor $(k,n,d)$.
+(The same conclusion holds for classical reversible or bounded-fan-out-2 encoders.)
+\end{lemma}
+
+Because Lemma~\ref{lem:erasure_decoupling} invokes multi-qubit partial traces beyond our core Lean~4 vocabulary, the formalized theorems in this section take the light-cone floor $(k,n,d)$ directly as an operational hypothesis (see Appendix~\ref{app:correspondence}).
+
+\begin{lemma}[Cut-Incidence Double Counting and Increments]
+\label{lem:cut_counting}
+Let $C=(L_1,\dots,L_T)$ satisfy the light-cone floor $(k,n,d)$ with $1\le k\le n\le N$ and $d\ge 1$.
+For $0\le m\le T$ and $w\in[N]$, define $B_m(w):=\{j\in[k]:w\in L_m(j)\}$, $F_m(w):=\{o\in[n]:w\in F_m(o)\}$, $S_m:=\sum_w |B_m(w)|$, and $R_m:=\sum_w |F_m(w)|$.
+Then:
+(i)~$S_0=k$, $R_T=n$, $d\le 2^T$, and $S_m\ge k$;
+(ii)~$|B_m(w)|\le\min(k,2^m)$ and $|F_m(w)|\le\min(n,2^{T-m})$;
+(iii)~$kd\le 2^{T-m}S_m$ for all $m\le T$, and $kd\le R_0$;
+(iv)~$S_m\le S_{m-1}+\min(k,2^m)|L_m|$ and $R_{m-1}\le R_m+\min(n,2^{T-m+1})|L_m|$ for all $1\le m\le T$.
+\end{lemma}
+
+\begin{proof}
+(i)~At $m=0$, $L_0(j)=\{j\}$ gives $S_0=k$; at $m=T$, $F_T(o)=\{o\}$ gives $R_T=n$; self-membership $j\in L_m(j)$ gives $S_m\ge k$.
+Each layer at most doubles light-cone size (each wire enters at most one gate), so $d\le|L_T(0)|\le 2^T$.
+(ii)~By disjointness of gates in $L_m$, a gate $p=(u,v)\in L_m$ updates $B_m(u)=B_m(v)=B_{m-1}(u)\cup B_{m-1}(v)$ while untouched wires are unchanged; induction gives $|B_m(w)|\le\min(k,2^m)$, and backward induction gives $|F_m(w)|\le\min(n,2^{T-m})$.
+(iii)~Since gates are symmetric in their two wires, every causal pair $(j,o)$ with $o\in L_T(j)$ crosses some wire $w$ at cut $m$ ($j\in B_m(w)$ and $o\in F_m(w)$).
+Hence $kd\le\sum_w|B_m(w)||F_m(w)|\le 2^{T-m}S_m$; at $m=0$, $|B_0(w)|\le 1$ gives $kd\le R_0$.
+(iv)~For each gate $(u,v)\in L_m$, $|A\cup B|+|A\cap B|=|A|+|B|$ yields $2|A\cup B|\le|A|+|B|+|A\cup B|\le|A|+|B|+\min(k,2^m)$.
+Summing over disjoint gates gives the increment for $S_m$; running backward gives $R_{m-1}$.
+\end{proof}
+
+\begin{lemma}[Classical Abel Summation and Cut Bound]
+\label{lem:abel}
+For any sequence $g_1,\dots,g_T\in\R$ and positive weights $w_1,\dots,w_T$, with $Y_m:=\sum_{t=1}^m w_t g_t$,
+\begin{equation}
+  \sum_{t=1}^T g_t = \frac{Y_T}{w_T} + \sum_{m=1}^{T-1} Y_m\!\left(\frac{1}{w_m}-\frac{1}{w_{m+1}}\right)
+\end{equation}
+(taking the leading term as $0$ when $T=0$).
+Consequently, under Lemma~\ref{lem:cut_counting}, for any non-decreasing sequence $0<w_1\le\dots\le w_T$ with $w_t\ge\min(k,2^t)$,
+\begin{equation}
+  \frac{b_T^+}{w_T} + \sum_{m=1}^{T-1} b_m^+\!\left(\frac{1}{w_m}-\frac{1}{w_{m+1}}\right) \;\le\; G_2(C),
+\end{equation}
+where $b_m^+:=\max(0,kd/2^{T-m}-k)$.
+\end{lemma}
+
+\begin{proof}
+The identity follows by induction on $T$ (telescoping $Y_k/w_{k+1}$).
+By Lemma~\ref{lem:cut_counting}(iii,iv), $b_m^+\le S_m-k\le\sum_{t=1}^m\min(k,2^t)|L_t|\le Y_m$ for all $m\le T$.
+Since $1/w_T>0$ and $1/w_m-1/w_{m+1}\ge 0$, substituting $Y_m\ge b_m^+$ termwise finishes the proof.
+\end{proof}
+
+\begin{theorem}[Capped Finite-Depth Uncertainty]
+\label{thm:unc_cap}
+Under Lemma~\ref{lem:cut_counting}, set $w_t:=\min(k,2^t)$ and define
+\begin{equation*}
+  \Phi_{\mathrm{cap}}(k,d,T):=\frac{b_T^+}{w_T}+\sum_{m=1}^{T-1}b_m^+\!\left(\frac{1}{w_m}-\frac{1}{w_{m+1}}\right).
+\end{equation*}
+Then $d-1\le\Phi_{\mathrm{cap}}(k,d,T)\le G_2(C)$.
+\end{theorem}
+
+\begin{proof}
+The upper bound is Lemma~\ref{lem:abel} with $w_t=\min(k,2^t)$.
+For the lower bound, if $k\le 2^T$ then $w_T=k$ and $b_T^+/w_T=k(d-1)/k=d-1$, while every sum term is nonnegative.
+If $k>2^T$, then $w_t=2^t$ for all $t\le T$, so $\Phi_{\mathrm{cap}}=\Phi_{\mathrm{uncap}}=(k/2^T)((s^*+1)d-2^{s^*})/2$ (Theorem~\ref{thm:unc_uncap}).
+Since $k/2^T>1$, checking $d\in\{1,2,3,4\}$ directly and noting $2^{s^*}<2d$ for $d\ge 5$ ($s^*\ge 3$) gives $((s^*+1)d-2^{s^*})/2\ge d-1$.
+\end{proof}
+
+\begin{theorem}[Uncapped Closed-Form Uncertainty]
+\label{thm:unc_uncap}
+Under Lemma~\ref{lem:cut_counting}, with $s^*:=\lceil\log_2 d\rceil$,
+\begin{equation}
+\begin{aligned}
+  \frac{kd\log_2 d}{2^{T+1}}
+  &\le \Phi_{\mathrm{uncap}}(k,d,T) \\
+  &:= \frac{k\bigl((s^*+1)d-2^{s^*}\bigr)}{2^{T+1}}
+  \le G_2(C).
+\end{aligned}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+First we evaluate Lemma~\ref{lem:abel} at $w_t=2^t$.
+For $d=1$, $s^*=0$ and $b_m^+=0$ for all $m$, so all expressions vanish.
+For $d\ge 2$, Lemma~\ref{lem:cut_counting}(i) gives $1\le s^*\le T$.
+Setting $m_1:=T-s^*+1$, we have $b_m^+=0$ for $m<m_1$ and $b_m^+=kd/2^{T-m}-k$ for $m\ge m_1$.
+Using $1/2^m-1/2^{m+1}=1/2^{m+1}$ and summing the geometric series gives
+\begin{align*}
+  \frac{kd-k}{2^T} &+ \sum_{m=m_1}^{T-1}\!\left(\frac{kd}{2^{T+1}}-\frac{k}{2^{m+1}}\right) \\
+  &= \frac{(s^*+1)kd - 2k}{2^{T+1}} - k\!\left(\frac{1}{2^{m_1}}-\frac{1}{2^T}\right) \\
+  &= \frac{k\bigl((s^*+1)d-2^{s^*}\bigr)}{2^{T+1}},
+\end{align*}
+since $1/2^{m_1}=2^{s^*}/2^{T+1}$ and $-2k/2^{T+1}+k/2^T=0$.
+Second, to prove $d\log_2 d\le(s^*+1)d-2^{s^*}$ for $d\ge 2$, let $a:=2^{s^*-1}$ and $t:=d/a\in[1,2]$.
+Since $(x\ln x)''=x^{-1}>0$ on $[1,2]$, convexity between endpoints $1$ and $2$ yields $t\ln t\le 2(t-1)\ln 2$, i.e., $t\log_2 t\le 2(t-1)$.
+Multiplying by $a$ and adding $(s^*-1)d$ gives $d\log_2 d\le(s^*+1)d-2^{s^*}$.
+\end{proof}
+
+\begin{remark}[Regime of Applicability]
+For good codes ($k,d=\Theta(n)$), $\Phi_{\mathrm{uncap}}(k,d,T)$ in Theorem~\ref{thm:unc_uncap} yields a superlinear $\Omega(n\log n)$ gate lower bound only in the ultra-minimal depth regime $T=\log_2 n+o(\log\log n)$.
+It drops to $\Theta(n)$ at $T=\log_2 n+\log_2\log_2 n$ and becomes $o(n)$ (weaker than the trivial bound $d-1$ of Theorem~\ref{thm:unc_cap}) for every $T=c\log_2 n$ with $c>1$.
+Likewise, Proposition~\ref{thm:unc_twocut} never exceeds $2d=O(d)$ (contextualizing~\cite{BazziMitter2005,GalHansenKouckyPudlakViola2013}).
+\end{remark}
+
+\begin{proposition}[Two-Cut Forward--Backward Bound]
+\label{thm:unc_twocut}
+Under Lemma~\ref{lem:cut_counting},
+\begin{equation}
+  \frac{d + kd/n - 2}{\min\bigl(2,\; 1 + 2^{T+1}/(kn)\bigr)} \;\le\; G_2(C).
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Telescoping Lemma~\ref{lem:cut_counting}(iv) forward and dividing by $k$ gives $d-1\le\sum_{t=0}^{T-1} a_t|L_{t+1}|$ with $a_t=\min(1,2^{t+1}/k)$.
+Telescoping backward and dividing by $n$ gives $kd/n-1\le\sum_{t=0}^{T-1} b_t|L_{t+1}|$ with $b_t=\min(1,2^{T-t}/n)$.
+Since $a_t,b_t\in[0,1]$, $(1-a_t)(1-b_t)\ge 0$ implies $a_t+b_t\le 1+a_t b_t\le 1+2^{T+1}/(kn)$, and trivially $a_t+b_t\le 2$.
+Add the two bounds and divide by $\min(2,1+2^{T+1}/(kn))$.
+\end{proof}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  gbox/.style={rectangle,rounded corners=3pt,draw=slate,fill=slatelight,thick,minimum width=2.7cm,minimum height=1.18cm,align=center,font=\footnotesize},
+  bneck/.style={rectangle,rounded corners=3pt,draw=amberacc,fill=amberlight,thick,minimum width=2.7cm,minimum height=1.18cm,align=center,font=\footnotesize},
+  mid/.style={rectangle,rounded corners=3pt,draw=tealacc,fill=teallight,thick,minimum width=3.1cm,minimum height=2.9cm,align=center,font=\small},
+  wmain/.style={-{Stealth[length=4.5pt]},thick,slate},
+  wred/.style={-{Stealth[length=4.5pt]},very thick,amberacc},
+  wbyp/.style={dashed,thick,rulegray},
+  wbypa/.style={dashed,thick,amberacc}
+]
+  \node[bneck] (in1) at (1.5,0.92) {$V_{g^*}^{\mathrm{in}}$\\$k_{g^*}\ge 2$ logicals};
+  \node[gbox]  (in2) at (1.5,-0.92) {$V_g^{\mathrm{in}}$\\$g\neq g^*$};
+  \node[mid]   (umid) at (7.5,0) {$U_{\mathrm{mid}}$\\radix-2 butterfly\\($n/B$ root wires)};
+  \node[bneck] (out1) at (13.5,0.92) {$V_{g^*}^{\mathrm{out}}$\\size $B=2^\Delta$};
+  \node[gbox]  (out2) at (13.5,-0.92) {$V_g^{\mathrm{out}}$\\size $B=2^\Delta$};
+
+  \draw[wred]  (in1.east) -- node[above=3pt,font=\footnotesize,color=amberacc]{1-qubit root $r_{g^*}$} (umid.west |- in1.east);
+  \draw[wmain] (in2.east) -- node[below=3pt,font=\footnotesize,color=textmuted]{root $r_g$} (umid.west |- in2.east);
+  \draw[wred]  (umid.east |- out1.west) -- node[above=3pt,font=\footnotesize,color=amberacc]{$r_{g^*}$} (out1.west);
+  \draw[wmain] (umid.east |- out2.west) -- node[below=3pt,font=\footnotesize,color=textmuted]{$r_g$} (out2.west);
+
+  \draw[wbypa] (in1.north) -- ++(0,0.68) -| node[pos=0.25,fill=white,inner sep=2.5pt,font=\footnotesize,text=amberacc]{bypass $R_{g^*}$ ($B-1$ qubits, isolated from $U_{\mathrm{mid}}$)} (out1.north);
+  \draw[wbyp]  (in2.south) -- ++(0,-0.62) -| node[pos=0.25,fill=white,inner sep=2.5pt,font=\footnotesize,text=textmuted]{bypass $R_g$ ($B-1$ qubits)} (out2.south);
+\end{tikzpicture}
+\caption{Grouped-butterfly bottleneck (Proposition~\ref{thm:gb_bottleneck}). When $k>m=n/B$, the pigeonhole principle forces some group $g^*$ (amber) to carry $k_{g^*}\ge 2$ logical inputs. Because all communication leaving $G_{g^*}$ passes through the single root qubit $r_{g^*}$, tracing out $G_{g^*}$ factors through a $*$-preserving map $M_{2^{k_{g^*}}}(\C)\to M_2(\C)$ whose kernel contains a nonzero Hermitian traceless operator, forcing $d\le B=2^\Delta$.}
+\label{fig:pillar2}
+\end{figure*}
+
+\begin{proposition}[Grouped-Butterfly 1-Qubit Root Bottleneck]
+\label{thm:gb_bottleneck}
+Consider a partition of $k$ logical inputs into $m$ groups with $k>m$ (for instance, the grouped-butterfly architecture $U_{\mathrm{GB}}(L,\Delta)$ with $n=2^L$, $B=2^\Delta$, $m=n/B$, which attains $G_2=\Theta(n+n\log n/2^\Delta)$ and exact ratio $1.000$ to $\Phi_{\mathrm{uncap}}(n,n,L)$ at $\Delta=0$; Fig.~\ref{fig:pillar2}).
+Then some group $g^*\in[m]$ holds $k_{g^*}\ge 2$ logical inputs, and:
+\begin{enumerate}
+  \item \emph{(Quantum)} Every $*$-preserving $\C$-linear map $\Phi:M_{2^{k_{g^*}}}(\C)\to M_2(\C)$ equates two distinct density matrices $\rho_1\neq\rho_2$ ($\rho_i\succeq 0$, $\Tr\rho_i=1$, $\Phi(\rho_1)=\Phi(\rho_2)$), forcing erasure distance $d\le B=2^\Delta$ unconditionally regardless of stabilizer weight.
+  \item \emph{(Classical)} Every Boolean map $\varphi:\F_2^{k_{g^*}}\to\F_2$ collides on two distinct inputs $x\neq y$, again forcing $d\le B=2^\Delta$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+This records the elementary one-qubit no-compression and pigeonhole bottleneck~\cite{Schumacher1995,KnillLaflamme1997}.
+(In Lean~4, we formalize the algebraic channel-kernel and pigeonhole steps below; the operational reduction from $U_{\mathrm{GB}}(L,\Delta)$ to $\Phi$ and erasure distance $d\le 2^\Delta$ depicted in Fig.~\ref{fig:pillar2} is prose-only.)
+Since $\sum_{g\in[m]} k_g = k > m$, some $g^*$ has $k_{g^*}\ge 2$.
+(1)~The map $L:A\mapsto(\Phi(A),\Tr A)$ maps $M_{2^{k_{g^*}}}(\C)$ (dimension $4^{k_{g^*}}\ge 16$) into $M_2(\C)\times\C$ (dimension $5$), so there exists $A\neq 0$ with $\Phi(A)=0$ and $\Tr A=0$.
+Because $\Phi$ is $*$-preserving and $2A=(A+A^\dagger)-i\cdot i(A-A^\dagger)$, at least one of $A+A^\dagger$ or $i(A-A^\dagger)$ is a nonzero Hermitian traceless matrix $H\in\ker\Phi$.
+Diagonalizing $H=U\operatorname{diag}(\lambda_i)U^\dagger$ and splitting $\lambda_i=\lambda_i^+-\lambda_i^-$ with $\lambda_i^\pm=\max(\pm\lambda_i,0)$ yields positive semidefinite $\Delta_\pm=U\operatorname{diag}(\lambda_i^\pm)U^\dagger$ with $\Delta_+-\Delta_-=H$ and $\Tr\Delta_+=\Tr\Delta_-=:c>0$ (as $H\neq 0$).
+Setting $\rho_1=\Delta_+/c$ and $\rho_2=\Delta_-/c$ yields distinct density matrices with $\Phi(\rho_1)=\Phi(\rho_2)$.
+(2)~$|\F_2^{k_{g^*}}|=2^{k_{g^*}}\ge 4>2=|\F_2|$; apply pigeonhole.
+\end{proof}
+
+% ==============================================================================
+\section{Pillar 3: Cancellation Lemma and Accumulate Layer Barrier}
+\label{sec:pillar3}
+% ==============================================================================
+
+A natural way to build linear-time encoders for sparse codes is to factorize a square pivot block $M=A|_{:,B}$ into layered structured pieces---such as repeat--accumulate (RA) prefix sums and turbo-like recurrences~\cite{DivsalarJinMcEliece1998,JinKhandekarMcEliece2000,BazziMahdianSpielman2008}, or convolutions over finite abelian groups---so that $M^{-1}$ applies quickly.
+Here we show that weak expansion forbids any factorization whose diagonal blocks lie in commutative monomial algebras from finishing in fewer than $\Omega(\log n)$ layers, ruling out long accumulators near the output of the pivot.
+
+\begin{lemma}[Cancellation Lemma]
+\label{lem:cancel}
+Let $A\in\F_2^{m\times n}$ be weakly $\kappa$-expanding up to scale $\sigma$.
+Let $e:[b]\hookrightarrow[n]$ be an injection and suppose $A|_{:,e}=FT$ with $F\in\F_2^{m\times b}$ and $T\in\GL_b(\F_2)$.
+Then for every $y\in\F_2^b\setminus\{0\}$,
+\begin{equation}
+  \wt(T^{-1}y) > \sigma \qquad\text{or}\qquad \kappa\,\wt(T^{-1}y) \le \wt(Fy).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Set $x:=\iota_e(T^{-1}y)\in\F_2^n$.
+Because $T$ is invertible and $y\neq 0$, we have $x\neq 0$, $\wt(x)=\wt(T^{-1}y)$, and $Ax=(A|_{:,e})(T^{-1}y)=FTT^{-1}y=Fy$.
+If $\wt(T^{-1}y)\le\sigma$, weak expansion gives $\kappa\,\wt(T^{-1}y)\le\wt(Fy)$.
+\end{proof}
+
+\begin{definition}[Mixed-Type Commutative Monomial Algebras]
+A finite-dimensional commutative $\F_2$-algebra $\mathcal{A}$ with basis $\mathcal{B}$ is a \emph{monomial algebra} if $1\in\mathcal{B}$ and $bb'\in\mathcal{B}\cup\{0\}$ for all $b,b'\in\mathcal{B}$.
+Its basis weight is $\wt_{\mathcal{B}}(a):=|\supp_{\mathcal{B}}(a)|$, and its Frobenius map is $\Fr(a)=a^2$.
+It has \emph{type~(i)} if $b^{2^{t_0}}\in\{0,1\}$ for some $t_0\ge 0$ and all $b\in\mathcal{B}$ (e.g., $\F_2[x]/(x^m)$, including accumulators $f=1+x$, and abelian $2$-group algebras $\F_2[H_2]$), and \emph{type~(ii)} if $\Fr$ permutes $\mathcal{B}$ (e.g., odd-order abelian group algebras $\F_2[H_{\mathrm{odd}}]$).
+A \emph{mixed-type} algebra is $\mathcal{A}=\mathcal{A}_1\otimes_{\F_2}\mathcal{A}_2$ with type-(i) $\mathcal{A}_1$ and type-(ii) $\mathcal{A}_2$, which encompasses all finite abelian group algebras $\F_2[H_2\times H_{\mathrm{odd}}]$ and truncated polynomial tensor rings.
+A square matrix $T$ is \emph{commutative-monomial of weight $\le w$} if it is block diagonal with every nonempty block representing multiplication by a unit $f\in(\mathcal{A}_1\otimes\mathcal{A}_2)^\times$ of basis weight $\le w$.
+\end{definition}
+
+\begin{lemma}[Frobenius Witnesses and Mixed-Type Splitting]
+\label{lem:frob_witness}
+Let $\mathcal{A}=\mathcal{A}_1\otimes_{\F_2}\mathcal{A}_2$ be a mixed-type monomial algebra with type-(i) exponent $t_0$ and type-(ii) Frobenius permutation $p$ of order $r\ge 1$.
+For any $f\in\mathcal{A}^\times$ with $\wt_{\mathcal{B}}(f)\le w$, put $g_t:=f^{2^t-1}$ ($t\ge 0$). Then:
+(i)~$\wt_{\mathcal{B}}(xy)\le\wt_{\mathcal{B}}(x)\wt_{\mathcal{B}}(y)$ and $\wt_{\mathcal{B}}(a^{2^t})\le\wt_{\mathcal{B}}(a)$, hence $\wt_{\mathcal{B}}(g_t f)\le w$ and $\wt_{\mathcal{B}}(g_t)\le w\,\wt_{\mathcal{B}}(g_{t-1})$ for $t\ge 1$;
+(ii)~there is an $\F_2$-algebra homomorphism $\varepsilon:\mathcal{A}_1\to\F_2$ satisfying $a_1^{2^{t_0}}=\varepsilon(a_1)\cdot 1$, inducing $\pi:\mathcal{A}\to\mathcal{A}_2$ with $\pi(a_1\otimes a_2)=\varepsilon(a_1)a_2$ that is weight-nonincreasing ($\wt_{\mathcal{B}_2}(\pi(z))\le\wt_{\mathcal{B}}(z)$) and preserves $1\otimes\mathcal{A}_2$;
+(iii)~at $t:=\max(t_0,1)\cdot r$, $z^{2^t}=1\otimes\pi(z)$ identically, so with $\bar{f}:=\pi(f)\in\mathcal{A}_2^\times$ we have $g_t f=1\otimes\bar{f}$, $\pi(g_t)=1$, and $f^{-1}=g_t(1\otimes\bar{f}^{-1})$.
+\end{lemma}
+
+\begin{proof}
+(i)~Expanding in the basis uses $bb'\in\mathcal{B}\cup\{0\}$ for multiplicativity, and $(a+b)^2=a^2+b^2$ in characteristic~$2$ for Frobenius weight non-increase.
+Then $g_t f=f^{2^t}$ and $g_t=f^{2^{t-1}} g_{t-1}$.
+(ii)~For $a_1\in\mathcal{A}_1$, $a_1^{2^{t_0}}=\sum_{b\in\supp a_1} b^{2^{t_0}}\in\F_2\cdot 1$; since $1\neq 0$, the coefficient $\varepsilon(a_1)\in\F_2$ is unique and defines an algebra homomorphism, inducing $\pi(a_1\otimes a_2)=\varepsilon(a_1)a_2$ by tensoring $c\mapsto c\cdot 1$ (composed with $\varepsilon$) and $\mathrm{id}_{\mathcal{A}_2}$.
+For each basis element $b_1\otimes b_2$, $\pi(b_1\otimes b_2)=\varepsilon(b_1)b_2$, so $\supp\pi(z)$ lies in the second projection of $\supp z$.
+(iii)~Because $t\ge t_0$ and $r\mid t$, we have $a_1^{2^t}=\varepsilon(a_1)\cdot 1$ and $a_2^{2^t}=a_2$ for all pure tensors, and linearity of $\Fr^t$ gives $z^{2^t}=1\otimes\pi(z)$.
+Thus $g_t f=f^{2^t}=1\otimes\bar{f}$; applying $\pi$ and cancelling the unit $\bar{f}$ gives $\pi(g_t)=1$, and multiplying by $f^{-1}(1\otimes\bar{f}^{-1})$ gives $f^{-1}=g_t(1\otimes\bar{f}^{-1})$.
+\end{proof}
+
+\begin{lemma}[Sparse Last Inverse]
+\label{lem:sparse_last}
+Let $A$ be weakly $\kappa$-expanding up to scale $\sigma\ge\max(1,w^3/\kappa^2)$ on the column range of a nonempty commutative-monomial block $T=A|_{:,e}$ of weight $\le w$ ($w\ge 1$).
+Then $\kappa\le 1$ and every column of $T^{-1}$ has weight at most $1/\kappa$ (i.e., for each row $r$ there exists $v$ with $Tv=e_r$ and $\wt(v)\le 1/\kappa$).
+\end{lemma}
+
+\begin{proof}
+Fix a nonempty block with unit $f\in(\mathcal{A}_1\otimes\mathcal{A}_2)^\times$, and denote by $\hat{z}$ the coordinate vector of $z\in\mathcal{A}$ in the basis $\mathcal{B}$ embedded into the block columns.
+Weak expansion on $\hat{1}$ gives $\kappa\le\wt_{\mathcal{B}}(f)\le w$, so $w/\kappa\ge 1$ and $w^2/\kappa\le w^3/\kappa^2\le\sigma$.
+By strong induction on $t$ (first exceedance), $\wt_{\mathcal{B}}(g_t)\le w/\kappa$ for all $t$: the base is $1\le w/\kappa$, and at a first exceedance $t\ge 1$, $\wt_{\mathcal{B}}(g_t)\le w\,\wt_{\mathcal{B}}(g_{t-1})\le w^2/\kappa\le\sigma$, so weak expansion gives $\kappa\,\wt_{\mathcal{B}}(g_t)\le\wt_{\mathcal{B}}(g_t f)\le w$, contradiction.
+Next, with $\pi$, $t$, $r$, $\bar{f}$ from Lemma~\ref{lem:frob_witness}, put $\bar{g}_s:=\bar{f}^{2^s-1}\in\mathcal{A}_2$ and $z_s:=g_t(1\otimes\bar{g}_s)\neq 0$.
+Note $\wt_{\mathcal{B}_2}(\bar{g}_s)=\wt_{\mathcal{B}_2}(\pi(z_s))\le\wt_{\mathcal{B}}(z_s)\le\wt_{\mathcal{B}}(g_t)\wt_{\mathcal{B}_2}(\bar{g}_s)\le(w/\kappa)\wt_{\mathcal{B}_2}(\bar{g}_s)$ and $\wt_{\mathcal{B}}(f z_s)=\wt_{\mathcal{B}_2}(\bar{g}_s\bar{f})\le w$.
+A second first-exceedance induction gives $\wt_{\mathcal{B}_2}(\bar{g}_s)\le w/\kappa$ for all $s$ (since $(w/\kappa)\cdot w\cdot(w/\kappa)=w^3/\kappa^2\le\sigma$).
+Because $\bar{f}^{2^r}=\bar{f}$ implies $\bar{f}^{-1}=\bar{g}_{r-1}^{\,2}$ (for $r=1$, $\bar{f}^2=\bar{f}$ implies $\bar{f}=1$ and $\bar{g}_0^{\,2}=1$), we get $\wt_{\mathcal{B}_2}(\bar{f}^{-1})\le\wt_{\mathcal{B}_2}(\bar{g}_{r-1})\le w/\kappa$ and hence $\wt_{\mathcal{B}}(f^{-1})\le(w/\kappa)^2\le w^3/\kappa^2\le\sigma$.
+Weak expansion on the coordinate vector of $f^{-1}$ yields $\kappa\,\wt_{\mathcal{B}}(f^{-1})\le\wt_{\mathcal{B}}(1)=1$.
+Since $\wt_{\mathcal{B}}(f^{-1})\ge 1$, we deduce $\kappa\le 1$ and $\wt_{\mathcal{B}}(f^{-1})\le 1/\kappa$; each inverse column $f^{-1}b$ then has weight $\le\wt_{\mathcal{B}}(f^{-1})\le 1/\kappa$.
+\end{proof}
+
+Intuitively, an \emph{$h$-layer pivot} models staged block back-substitution across $h$ sequential rounds: after ordering rows and pivot columns into $h$ layers, the induced $m\times m$ matrix is block lower-triangular with diagonal blocks $T_0,\dots,T_{h-1}$ that are inverted sequentially from top to bottom.
+
+\begin{theorem}[Accumulate Layer Bound]
+\label{thm:accumulate}
+Let $A\in\F_2^{m\times n}$ ($m<n$) have column weights $\le D$, be weakly $\kappa$-expanding up to scale $\sigma\ge 1$, and admit an $h$-layer pivot (column injection $e:[m]\hookrightarrow[n]$, layer map $\ell:[m]\to[h]$ with $A_{r,e(c)}=0$ whenever $\ell(r)<\ell(c)$) whose diagonal blocks $T_\lambda$ are commutative-monomial of weight $\le w$ ($w\ge 1$).
+Then
+\begin{equation}
+  \sigma \;<\; \frac{w^3}{\kappa^2}\left(1 + \frac{D}{\kappa}\right)^h.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Suppose for contradiction that $\sigma\ge(w^3/\kappa^2)(1+D/\kappa)^h$.
+Since $m<n$ and $\sigma\ge 1$, $m\ge 1$ and $h\ge 1$.
+Taking a unit element in the highest nonempty layer $\ell_{\max}$ (where rows above $\ell_{\max}$ do not exist and rows below vanish by lower triangularity) gives $\kappa\le w$, hence $w^3/\kappa^2\ge 1$.
+We peel $j=0,1,\dots,h$ layers from the top, maintaining weak $\kappa$-expansion of the remaining submatrix $A^{(j)}$ up to scale $\sigma_j:=\sigma/(1+D/\kappa)^j$:
+at step $j\to j+1$ ($\lambda:=h-1-j$), we have $\sigma_j\ge\max(1,w^3/\kappa^2)$, so Lemma~\ref{lem:sparse_last} applies to every nonempty block $T_\lambda$, yielding $\kappa\le 1$ and inverse-column weights $\le 1/\kappa$.
+Given any nonzero $x$ supported on the remaining columns with $\wt(x)\le\sigma_{j+1}$, let $s$ be its syndrome on layer $\lambda$ ($\wt(s)\le D\,\wt(x)$) and set $x':=x+\iota_\lambda(T_\lambda^{-1}s)$.
+Then $\wt(x')\le(1+D/\kappa)\wt(x)\le\sigma_j$, layer $\lambda$ vanishes identically ($s+s=0$), and lower rows are untouched, so $\kappa\,\wt(x)\le\kappa\,\wt(x')\le\wt(A^{(j)}x')=\wt(A^{(j+1)}x)$.
+
+After peeling all $h$ layers, every diagonal block $T_\lambda$ has inverse-column weight $\le 1/\kappa$ and $\kappa\le 1$ (also $D\ge 1$, else $A=0$ contradicts weak expansion on a weight-$1$ vector, so $D/\kappa\ge 1$).
+Solving $Mv=e_{r_0}$ by forward substitution layer by layer---writing $v_\ell$ for the cumulative partial solution through layer $\ell$ ($v_0=0$, $v=v_h$)---gives $\wt(v_\ell)\le(1/\kappa)\bigl((1+D/\kappa)^\ell-1\bigr)/(D/\kappa)$, and hence at $\ell=h$, $\wt(v)\le(1/\kappa)(1+D/\kappa)^h\le\sigma$ (using $D/\kappa\ge 1$ and $1/\kappa\le w^3/\kappa^2$).
+By Lemma~\ref{lem:cancel} (dichotomy on $A(\iota_e v)=e_{r_0}$), this sharpens to $\wt(v)\le 1/\kappa$ for every $r_0$.
+Finally, since $m<n$, pick $b_0\notin\operatorname{im}(e)$ and form the nonzero codeword $c_0:=e_{b_0}+\iota_e(M^{-1}A_{:,b_0})\in\ker A$.
+Its weight satisfies $\wt(c_0)\le 1+D/\kappa\le(w^3/\kappa^2)(1+D/\kappa)^h\le\sigma$, contradicting $0=\wt(Ac_0)\ge\kappa\,\wt(c_0)>0$.
+\end{proof}
+
+\begin{remark}[Consequence for Accumulators and Recent Encoders]
+For fixed $\alpha,\kappa,D,w>0$, weak expansion up to scale $\sigma=\alpha n$ forces $h>\log(\alpha n\kappa^2/w^3)/\log(1+D/\kappa)=\Omega(\log n)$, and none of the last $\Theta(\log n)$ diagonal blocks can be an accumulator of length $>1/\kappa$ (whose inverse $1+x+\dots+x^{L-1}$ has weight $L$).
+This directly illuminates two recent constructions: Zhang~\cite{Zhang2026} uses repeated classical accumulation (type-(i) commutative monomial) layers to encode \emph{non-LDPC} CSS codes near the Gilbert--Varshamov bound, which Theorem~\ref{thm:accumulate} rules out from directly inverting weakly expanding qLDPC check matrices in fewer than $\Omega(\log n)$ layers; conversely, Zhu, Lin, Zheng, and Wang~\cite{ZhuLinZhengWang2026} achieve $N(\log N)^{1/2+o(1)}$ gates in $\Theta(\log N)$ depth using \emph{non-abelian} finite $2$-groups, which explicitly escape the commutativity hypothesis of Definition~V.2 (covering abelian $\F_2[H_2]$ but not non-abelian $2$-groups).
+\end{remark}
+
+% ==============================================================================
+\section{Pillar 4: Richardson--Urbanke Gap and Cyclic-Feedback Rewriting}
+\label{sec:pillar4}
+% ==============================================================================
+
+Our final pillar compares the best direct sparse-matrix triangulation heuristic with an elementary observation on cyclic linear circuits explaining why feedback-oblivious lower bounds cannot reach $\omega(N)$ for sparse inversion.
+In Richardson--Urbanke encoding~\cite{RichardsonUrbanke2001}, one permutes a check matrix into approximate lower-triangular form with $g$ residual rows (the \emph{gap}), achieving $O(n+g^2)$ encoding time.
+While~\cite{RichardsonUrbanke2001} already observed linear gaps $g=\Theta(n)$ (with small constants) empirically and probabilistically for random regular LDPC ensembles, Theorem~\ref{thm:ru_gap} establishes unconditionally that \emph{no} row and column permutation can reduce $g$ to $o(n)$ (in particular, $O(n^{1/2})$) for any weakly $(\kappa,\alpha)$-expanding check matrix.
+An approximate lower-triangular form of $H\in\F_2^{m\times n}$ with gap $g$ ($u+g=m$) selects $u$ rows $U$ (via injection $\mathrm{row}:[u]\hookrightarrow[m]$) and $u$ pivot columns (via injection $\pi:[u]\hookrightarrow[n]$) such that $H_{\mathrm{row}(i),\pi(i)}=1$ and $H_{\mathrm{row}(i),\pi(j)}=0$ for all $i<j$.
+Let $P:=\pi([u])$ and $J:=[n]\setminus P$.
+
+\begin{theorem}[Richardson--Urbanke Gap]
+\label{thm:ru_gap}
+Let $H\in\F_2^{m\times n}$ have column weights $\le D$, nontrivial kernel $\ker H\neq\{0\}$, and weak $\kappa$-expansion up to scale $\alpha n\ge 1$.
+Then every approximate lower-triangular form of $H$ satisfies
+\begin{equation}
+  g \;>\; \frac{\kappa(\alpha n - 1)}{\max(D,2)} - 1.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Note $D\ge 1$ (otherwise $H=0$ contradicts weak expansion on a weight-$1$ vector).
+Define triangular extension vectors recursively from $i=u-1$ down to $0$:
+\[
+  y_i := e_{\pi(i)} + \sum_{\substack{j>i \\ H_{\mathrm{row}(j),\pi(i)}\neq 0}} y_j,
+  \qquad
+  z_j := e_j + \sum_{\substack{i\in[u] \\ H_{\mathrm{row}(i),j}\neq 0}} y_i.
+\]
+By backward induction, every $y_i$ vanishes on $J$ and satisfies $(Hy_i)_{\mathrm{row}(r)}=\delta_{r,i}$ (hence $\wt(Hy_i)\le g+1$), while every $z_j$ equals $e_j$ on $J$ and vanishes on all rows of $U$ (hence $\wt(Hz_j)\le g$).
+Any vector vanishing on $J$ and on all rows of $U$ is identically $0$ (by forward induction on $i$).
+Thus a nonzero codeword $c\in\ker H$ satisfies $\wt(c)>\alpha n$ and $c=\sum_{j\in S_c} z_j$, where $S_c=\{j\in J:c_j\neq 0\}$.
+
+\emph{Case~1:} $\wt(z_j)\le\alpha n$ for all $j\in S_c$.
+If some $z_j$ has $\wt(z_j)>\alpha n/2$, then $g\ge\wt(Hz_j)\ge\kappa\,\wt(z_j)>\kappa\alpha n/2$.
+Otherwise, every $z_j$ has weight $\le\alpha n/2$; accumulating partial sums of $c$ until the first partial sum $v$ exceeding $\alpha n/2$ yields $\alpha n/2<\wt(v)\le\alpha n$ with $v$ vanishing on all rows of $U$, so again $g\ge\wt(Hv)\ge\kappa\,\wt(v)>\kappa\alpha n/2$.
+In either subcase, $g>\kappa(\alpha n-1)/\max(D,2)-1$.
+
+\emph{Case~2:} Some $z_j$ ($j\in S_c$) satisfies $\wt(z_j)>\alpha n$.
+Since $z_j$ is $e_j$ plus at most $D$ vectors $y_i$ (nonempty since $\alpha n\ge 1$), its heaviest summand $y_{i_0}$ satisfies $\wt(y_{i_0})\ge(\wt(z_j)-1)/D>(\alpha n-1)/D$.
+If $\wt(y_{i_0})>\alpha n$, repeat along the strictly increasing index $i'>i_0$ in the definition of $y_{i_0}$; this terminates at some $y_{i^*}\neq 0$ with $(\alpha n-1)/D<\wt(y_{i^*})\le\alpha n$.
+Then $g+1\ge\wt(Hy_{i^*})\ge\kappa\,\wt(y_{i^*})>\kappa(\alpha n-1)/D\ge\kappa(\alpha n-1)/\max(D,2)$.
+\end{proof}
+
+\begin{remark}[Prose Context: Spacetime Certificate Diameter]
+\label{rem:cert_dag}
+Qualitatively, the row-weight-free argument in Theorem~\ref{thm:ru_gap} reflects a locality constraint on spacetime gate-equation certificates~\cite{DelfossePaetznick2023} of any CNOT encoder for a small-set expanding code (such as expander codes~\cite{SipserSpielman1996,Capalbo2002} or small-set sound good qLDPC codes~\cite{HopkinsLin2022,DinurHsiehLinVidick2023,AnshuBreuckmannNirkhe2023,LeverrierTillichZemor2015}): check equations must propagate across growing neighborhoods in the time-expanded linear circuit.
+Establishing explicit quantitative component-diameter bounds from small-set expansion lies outside the scope of this work; like Theorem~\ref{thm:syndrome_dense}, such certificate arguments constrain locality rather than circuit size alone.
+\end{remark}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  blk/.style={rectangle,rounded corners=3pt,draw=slate,fill=slatelight,thick,minimum width=1.9cm,minimum height=0.96cm,align=center,font=\small},
+  zblk/.style={rectangle,rounded corners=3pt,draw=tealacc,fill=teallight,thick,minimum width=2.5cm,minimum height=0.96cm,align=center,font=\small},
+  fblk/.style={rectangle,rounded corners=3pt,draw=amberacc,fill=amberlight,thick,inner sep=4.5pt,font=\footnotesize},
+  junc/.style={circle,draw=tealacc,fill=white,thick,minimum size=20pt,inner sep=0pt,font=\small},
+  arr/.style={-{Stealth[length=4.5pt]},thick,slate},
+  tarr/.style={-{Stealth[length=4.5pt]},thick,tealacc},
+  aarr/.style={-{Stealth[length=4.5pt]},thick,amberacc}
+]
+  % Panel (a): Acyclic DAG
+  \node[font=\small\bfseries,slate] at (3.6,2.55) {(a) Acyclic DAG encoder (open)};
+  \node[blk] (a1) at (1.1,0.55) {$x$};
+  \node[blk] (a2) at (6.1,0.55) {$P^{-1}x$};
+  \draw[arr] (a1) -- node[above=5pt,align=center,font=\footnotesize,color=textmuted]{$O(N)$ gates,\\$O(\log N)$ depth?} (a2);
+  \node[font=\footnotesize,align=center,color=textmuted] at (3.6,-0.78)
+    {Best good qLDPC~\cite{ZhuLinZhengWang2026}:\\$N(\log N)^{1/2+o(1)}$ gates, $\Theta(\log N)$ depth};
+
+  % Divider
+  \draw[dashed,thick,rulegray] (8.2,2.80) -- (8.2,-1.28);
+
+  % Panel (b): Cyclic feedback
+  \node[font=\small\bfseries,tealacc] at (13.0,2.55) {(b) Cyclic feedback system (Prop.~\ref{thm:cyclic})};
+  \node[font=\small,slate] (dx) at (9.15,0.55) {$d\odot x$};
+  \node[junc] (sum) at (10.75,0.55) {$+$};
+  \node[zblk] (z) at (15.45,0.55) {$z = y\circ\sigma$};
+  \node[fblk] (fb) at (13.10,1.72) {$B\ (\nnz(B)\le (w-1)N)$};
+
+  \draw[tarr] (dx) -- (sum);
+  \draw[tarr] (sum) -- (z);
+  \draw[aarr] (z.north) |- (fb.east);
+  \draw[aarr] (fb.west) -| (sum.north) node[pos=0.78,left=4pt,font=\footnotesize,color=amberacc]{$-$};
+  \node[font=\footnotesize,align=center,color=textmuted] at (13.0,-0.78)
+    {At most $(w-1)N$ feedback wires\\for every $w$-row-sparse $P\in\GL_N(K)$};
+\end{tikzpicture}
+\caption{The acyclic--cyclic boundary in sparse linear inversion. (a)~Unrolling $P^{-1}$ into an acyclic log-depth circuit encounters Valiant's 1977 barrier~\cite{Valiant1977}, with~\cite{ZhuLinZhengWang2026} standing at $N(\log N)^{1/2+o(1)}$ gates. (b)~Allowing directed cycles rewrites every $w$-row-sparse invertible matrix $P\in\GL_N(K)$ as a unique-solution cyclic linear feedback system with at most $(w-1)N$ feedback wires (Proposition~\ref{thm:cyclic}), illustrating why feedback-oblivious lower bounds cannot separate acyclic inversion from linear size.}
+\label{fig:pillar4}
+\end{figure*}
+
+Following the cyclic-circuit literature~\cite{Rivest1977,RiedelBruck2003,RiedelBruck2012}, a \emph{unique-solution cyclic linear circuit} over a field $K$ is a directed (possibly cyclic) graph of fan-in-$2$ $K$-linear gates whose system of node equations admits a unique solution for every input $x\in K^N$.
+Proposition~\ref{thm:cyclic} is an elementary Leibniz-transversal rewriting showing that $y=P^{-1}x$ always admits such a representation with at most $(w-1)N$ feedback wires (and hence $O(wN)$ fan-in-$2$ linear additions, summing the scaled input $d_i x_i$ with the $\le w-1$ nonzero entries in row~$i$ of~$B$).
+(Lean~4 formalizes the algebraic equivalence below; the cyclic-circuit interpretation is prose.)
+
+\begin{proposition}[Cyclic-Feedback Rewriting]
+\label{thm:cyclic}
+Let $K$ be any field and let $P\in\GL_N(K)$ have $\rowwt(P,i)\le w$ for all $i\in[N]$.
+Then there exist a permutation $\sigma\in S_N$, nonzero scalars $d_i\in K^\times$, and a matrix $B\in K^{N\times N}$ with $\rowwt(B,i)\le w-1$ and $\nnz(B)\le(w-1)N$ such that, for all $x,y\in K^N$,
+\begin{equation}
+\begin{aligned}
+  &Py = x \;\Longleftrightarrow \\
+  &\quad \forall i\in[N],\; y_{\sigma(i)} = d_i x_i - \bigl(B(y\circ\sigma)\bigr)_i.
+\end{aligned}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Because $\det(P^T)=\det(P)\neq 0$, the Leibniz expansion $\det(P^T)=\sum_{\sigma\in S_N}\operatorname{sgn}(\sigma)\prod_{i=1}^N P_{i,\sigma(i)}$ contains a nonzero term, yielding $\sigma\in S_N$ with $P_{i,\sigma(i)}\neq 0$ for every $i$ (avoiding any appeal to Hall's marriage theorem).
+Set $d_i:=P_{i,\sigma(i)}^{-1}\neq 0$ and define $B_{ij}:=0$ for $j=i$ and $B_{ij}:=d_i P_{i,\sigma(j)}$ for $j\neq i$.
+Removing the nonzero entry $\sigma(i)$ leaves at most $w-1$ nonzeros in row $i$ of $B$, so $\nnz(B)=\sum_i\rowwt(B,i)\le(w-1)N$.
+Finally, reindexing row $i$ of $Py=x$ by $j\mapsto\sigma(j)$ and multiplying by $d_i$ gives $d_i(Py)_i = y_{\sigma(i)} + \sum_{j\neq i} d_i P_{i,\sigma(j)} y_{\sigma(j)} = y_{\sigma(i)} + (B(y\circ\sigma))_i$, which equals $d_i x_i$ if and only if $y_{\sigma(i)}=d_i x_i-(B(y\circ\sigma))_i$.
+\end{proof}
+
+% ==============================================================================
+\section{Discussion: Remaining Obstacles to Linear-Size Encoding}
+\label{sec:discussion}
+% ==============================================================================
+
+Taken together, the four pillars clarify the exact landscape left after~\cite{ZhuLinZhengWang2026}.
+On the constructive side, Theorem~\ref{thm:syndrome_dense} and Proposition~\ref{thm:no_proj} confirm that sparse checks never yield sparse destabilizers or systematic projection left-inverses, Theorem~\ref{thm:accumulate} rules out long commutative-monomial accumulators in the final $\Theta(\log n)$ layers of weakly expanding check matrices (distinguishing abelian accumulator schemes~\cite{Zhang2026} from qLDPC encoding), and Theorem~\ref{thm:ru_gap} rules out sublinear Richardson--Urbanke gaps for every ordering.
+The $N(\log N)^{1/2+o(1)}$-gate encoder of~\cite{ZhuLinZhengWang2026} succeeds precisely by bypassing Theorem~\ref{thm:accumulate}'s commutativity hypothesis via \emph{non-abelian} finite $2$-groups, while operating safely above Theorem~\ref{thm:unc_uncap}'s $\log_2 n + \log_2\log_2 n$ depth threshold (at $\Theta(\log N)$ depth).
+
+On the negative side, Proposition~\ref{thm:cyclic} illustrates why feedback-oblivious, static lower-bound methods cannot prove superlinear size (since every $w$-sparse inverse rewrites as a unique-solution cyclic linear network~\cite{Rivest1977,RiedelBruck2003,RiedelBruck2012} with at most $(w-1)N$ feedback wires; Fig.~\ref{fig:pillar4}), while standard reductions tie linear-size log-depth CSS qLDPC encoding directly to explicit linear-circuit inversion lower bounds---a special case of Valiant's 1977 problem~\cite{Valiant1977,JuknaSergeev2013}.
+Eliminating (or proving necessary) the final $(\log N)^{1/2+o(1)}$ factor separating~\cite{ZhuLinZhengWang2026} from linear size~\cite{QIQCOP_op62c9} therefore demands either a non-recursive linear-size circuit exploiting algebraic cancellation in $P^{-1}$, or a genuinely \emph{acyclic} lower-bound technique that separates $O(N)$-gate log-depth circuits from linear-size cyclic feedback networks.
+
+\begin{acknowledgments}
+The authors thank the Mathlib4 community and the Lean FRO for open-source formal verification infrastructure.
+\end{acknowledgments}
+
+% ==============================================================================
+\appendix
+\section{Formalization Notes and Prose-to-Lean Correspondence}
+\label{app:correspondence}
+% ==============================================================================
+
+{\raggedright
+The standalone Lean~4 package \texttt{QLDPCEncodingBarriers} targets \texttt{leanprover/lean4:v4.36.0} with Mathlib4 commit \texttt{fc4f59e5}, \texttt{autoImplicit = false}, and the Lean~4 \texttt{module} system (\texttt{module}, \texttt{public import}, \texttt{@[expose] public section}).
+To cleanly separate specification from proof, \texttt{Challenge.lean} is a self-contained Mathlib-only specification module (276 lines) stating all twelve target theorems and propositions with \texttt{:= by sorry}, while \texttt{Solution.lean} is a separate proof module re-exporting their complete proofs from \texttt{QLDPCEncodingBarriers.Main} with zero \texttt{sorry}, zero \texttt{admit}, zero custom axioms, and exact axiom footprint \texttt{[propext, Classical.choice, Quot.sound]}.
+\par}
+
+\begin{table*}[t]
+\centering
+\caption{Exact prose-to-Lean correspondence and file map. Shared vocabulary helpers \texttt{extZero} ($\iota_e$) and \texttt{projMat} ($\pi_J$) live in \texttt{Challenge.lean} and \texttt{QLDPCEncodingBarriers/Defs.lean}. Lean declaration names preserve the theorem identifier across both modules; for Props.~\ref{thm:gb_bottleneck} and~\ref{thm:cyclic}, Lean verifies the algebraic core while circuit interpretations remain prose.}
+\label{tab:correspondence}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{8pt}
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Prose Item} & \textbf{Lean Declaration} & \textbf{Module} \\
+\midrule
+Lem.~\ref{lem:proj_setup} & \texttt{syndrome\_proj\_setup} & \texttt{SyndromeInverter} \\
+Thm.~\ref{thm:syndrome_dense} & \texttt{syndrome\_inverter\_dense} & \texttt{SyndromeInverter} \\
+Thm.~\ref{thm:syndrome_cols} & \texttt{syndrome\_inverter\_heavy\_cols} & \texttt{SyndromeInverter} \\
+Prop.~\ref{thm:no_proj} & \texttt{no\_coord\_proj\_left\_inverse} & \texttt{SyndromeInverter} \\
+Lem.~\ref{lem:cut_counting} & \texttt{lightcone\_cuts} & \texttt{EncodingUncertainty} \\
+Lem.~\ref{lem:abel} & \texttt{abel\_sum\_eq}, \texttt{abel\_lower\_bound} & \texttt{EncodingUncertainty} \\
+Thm.~\ref{thm:unc_cap} & \texttt{encoding\_uncertainty\_capped} & \texttt{EncodingUncertainty} \\
+Thm.~\ref{thm:unc_uncap} & \texttt{encoding\_uncertainty\_uncapped} & \texttt{EncodingUncertainty} \\
+Prop.~\ref{thm:unc_twocut} & \texttt{encoding\_uncertainty\_two\_cut} & \texttt{EncodingUncertainty} \\
+Prop.~\ref{thm:gb_bottleneck}(1) & \texttt{grouped\_butterfly\_bottleneck} (alg.\ core) & \texttt{EncodingUncertainty} \\
+Prop.~\ref{thm:gb_bottleneck}(2) & \texttt{grouped\_butterfly\_classical\_bottleneck} (pigeonhole) & \texttt{EncodingUncertainty} \\
+Lem.~\ref{lem:cancel} & \texttt{cancellation\_lemma} & \texttt{CancellationAccumulate} \\
+Lem.~\ref{lem:frob_witness} & \texttt{frob\_witness\_step}, inline $\pi$ & \texttt{CancellationAccumulate} \\
+Lem.~\ref{lem:sparse_last} & \texttt{sparse\_last\_inverse\_block} & \texttt{CancellationAccumulate} \\
+Thm.~\ref{thm:accumulate} & \texttt{accumulate\_layer\_bound} & \texttt{CancellationAccumulate} \\
+Thm.~\ref{thm:ru_gap} & \texttt{richardson\_urbanke\_gap} & \texttt{CertificateFeedback} \\
+Prop.~\ref{thm:cyclic} & \texttt{cyclic\_feedback\_collapse} (alg.\ rewrite) & \texttt{CertificateFeedback} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\paragraph*{Minor Bookkeeping Bridges.}
+Every minor technical bridge between the prose proofs and Lean~4 is logged identically here and in \texttt{docs/formalization.md}:
+\begin{itemize}\raggedright
+  \item \emph{Truncated $\N$ subtraction and dimension:} In Theorems~\ref{thm:syndrome_dense}--\ref{thm:syndrome_cols}, $\dim$ is formalized as \texttt{Module.finrank (ZMod 2)}, and $\dim(\ker H)-\dim(S_X)$ and $d-1$ use $\N$ subtraction (valid because $S_X\le\ker H$ and both sides are monotone; $d=0$ makes the left side $0$). In Theorem~\ref{thm:syndrome_cols}, $\lceil(d-1)/q\rceil$ is encoded as \texttt{(d - 1 + q - 1) / q} under $q\ge 1, d\ge 2$. In Proposition~\ref{thm:cyclic}, $w-1$ is exact whenever $N\ge 1$ because $P_{i,\sigma(i)}\neq 0$ forces $w\ge 1$, and trivial when $N=0$.
+  \item \emph{Operational light-cone guard:} The three \texttt{encoding\_uncertainty\_*} results carry explicit hypotheses $1\le k$, $k\le n$, $n\le N$, and $1\le d$ alongside \texttt{HasLightConeFloor C k n d} (which states only the forward-cone cardinality floor) so $|\{j\in\mathrm{Fin}\,N:j<k\}|=k$ and $|\{o\in\mathrm{Fin}\,N:o<n\}|=n$ without vacuous truncation; safe indexing \texttt{layerGates} avoids dependent proofs inside \texttt{Finset.sum}.
+  \item \emph{Typeclass and scoping instances:} \texttt{open scoped ComplexOrder} supplies the partial order on $\C$ for \texttt{Matrix.PosSemidef}; \texttt{Classical.decPred} supplies decidability for subspace membership $Pv\notin S_X$; \texttt{Fin.addCases} takes explicit \texttt{motive := fun \_ => ZMod 2}; Lemma~\ref{lem:frob_witness}(ii) uses Mathlib's \texttt{Algebra.ofId (ZMod 2) (ZMod 2)}.
+  \item \emph{Monomial algebras and peeling:} Universe-0 types ($R_1, R_2, \iota : \mathrm{Type}$) avoid universe polymorphism in the public specification interface. Layer peeling generalizes to arbitrary \texttt{Fintype} subtypes $\alpha_k=\{r:\ell(r)<k\}$ and $\beta_k=\{c:\forall r,\,k\le\ell(r)\implies e(r)\neq c\}$ so deleting a layer requires no \texttt{Fin} reindexing. Empty layers are allowed and skipped vacuously.
+  \item \emph{Convexity self-containment:} In Theorem~\ref{thm:unc_uncap}, $t\ln t\le 2(t-1)\ln 2$ on $[1,2]$ is proved directly via \texttt{convexOn\_of\_deriv2\_nonneg} on $f(x)=x\ln x$ ($f''(x)=x^{-1}\ge 0$).
+  \item \emph{Prose-only and hybrid scope:} Lemma~\ref{lem:erasure_decoupling} (quantum partial-trace decoupling) and Remark~\ref{rem:cert_dag} (spacetime certificate diameter note) are prose-only; in Proposition~\ref{thm:gb_bottleneck} (Fig.~\ref{fig:pillar2}), Lean~4 proves the algebraic channel-kernel and pigeonhole cores while the circuit-to-channel reduction to $d\le 2^\Delta$ is prose-only; in Proposition~\ref{thm:cyclic}, Lean~4 proves the algebraic matrix equivalence while the unique-solution cyclic linear circuit interpretation is prose-only.
+\end{itemize}
+
+\bibliographystyle{apsrev4-2}
+\bibliography{references}
+
+\end{document}

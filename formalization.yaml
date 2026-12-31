@@ -1,0 +1,205 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Structural Encoding Barriers for Quantum LDPC Codes"
+  description: >-
+    Unified Lean 4 formalization of four structural encoding barriers for
+    binary CSS quantum LDPC codes and classical linear codes, led by two
+    new algebraic bounds: (1) the expansion-vs-factorization cancellation
+    lemma and mixed-type commutative-monomial accumulate layer barrier
+    (Theorem V.5), and (2) the ordering-independent direct
+    Richardson-Urbanke gap bound (Theorem VI.1). Complementary verified
+    statements cover quantitative generalized syndrome-inverter density and
+    heavy-column concentration (Theorems III.2-III.3), the textbook CSS
+    no-coordinate-projection left-inverse proposition (Proposition III.4),
+    classical Abel-summation finite-depth uncertainty bounds
+    (Theorems IV.4-IV.5, Proposition IV.6), the algebraic core of the
+    grouped-butterfly 1-qubit bottleneck (Proposition IV.7, hybrid scope),
+    and the algebraic matrix rewrite underlying cyclic-feedback
+    representations over arbitrary fields (Proposition VI.2, hybrid scope).
+  authors:
+    - "Samuel Bevins"
+    - "Yunus Bidav"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Samuel Bevins"
+    - "Yunus Bidav"
+
+classification:
+  arxiv:
+    - "quant-ph"
+    - "cs.IT"
+    - "cs.CC"
+  msc2020:
+    - "81P70"
+    - "94B05"
+    - "15A09"
+    - "68Q17"
+
+sources:
+  - title: "Structural Encoding Barriers for Quantum LDPC Codes: Machine-Verified Layer Bounds, Gap Lower Bounds, and Depth-Gate Trade-Offs"
+    authors:
+      - "Samuel Bevins"
+      - "Yunus Bidav"
+    type: "original-proof"
+    location: "manuscript/main.pdf"
+    relationship: "other"
+    note: >-
+      Unified preprint bundled with this repository presenting simplified
+      proofs in strict 1-to-1 correspondence with the twelve Lean 4 theorems
+      in Challenge.lean and Solution.lean.
+  - title: "Depth-Optimal Coherent Encoding of Good Quantum LDPC Codes"
+    authors:
+      - "Lin Zhu"
+      - "Tongyin Lin"
+      - "Shenggen Zheng"
+      - "Xin Wang"
+    id: "arXiv:2612.26879"
+    type: "paper"
+    location: "https://arxiv.org/abs/2612.26879"
+    relationship: "background"
+    note: >-
+      Constructs explicit good qLDPC codes with N (log N)^(1/2 + o(1)) gates,
+      Theta(log N) depth, and zero extra ancillas, leaving QIQCOP Open Problem
+      op_62c9d73ced040f87 (linear O(N) gates) strictly open.
+  - title: "Linear-Time Encodable and Decodable Quantum Error-Correcting Codes"
+    authors:
+      - "Adam Wills"
+      - "Ting-Chun Lin"
+      - "Rachel Yun Zhang"
+      - "Min-Hsiu Hsieh"
+    id: "arXiv:2603.04543"
+    type: "paper"
+    location: "https://arxiv.org/abs/2603.04543"
+    relationship: "background"
+    note: >-
+      Poses Open Problem 3 (https://qiqc-op.com/problem/op_62c9d73ced040f87/)
+      on linear-size, logarithmic-depth encoders for good qLDPC codes.
+  - title: "Graph-theoretic arguments in low-level complexity"
+    authors:
+      - "Leslie G. Valiant"
+    type: "paper"
+    location: "https://doi.org/10.1007/3-540-08353-7_135"
+    relationship: "background"
+    note: >-
+      MFCS 1977; establishes the explicit linear-circuit lower-bound barrier
+      constraining negative resolutions of fast CSS qLDPC encoding.
+
+related_formalizations: []
+
+status:
+  scope: >-
+    Formalizes all twelve target declarations listed in comparator.json over
+    a single shared F_2/CSS/entangling-layer/monomial-algebra specification
+    under Lean v4.36.0 and Mathlib4 (commit fc4f59e5). Prose-only motivation
+    and context are the quantum partial-trace erasure-decoupling derivation
+    of HasLightConeFloor (Lemma IV.1) and the qualitative spacetime
+    certificate note (Remark VI.1). Hybrid statements verify the algebraic
+    core in Lean 4 while the circuit interpretation is prose-only:
+    Proposition IV.7 (circuit-to-channel reduction in Fig. 2) and
+    Proposition VI.2 (unique-solution cyclic linear circuit model).
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: "agent"
+      models:
+        - "Gemini 4 Neon"
+      framework: "Antigravity multi-agent swarm"
+      tool_setup: >-
+        Multi-agent synthesis, proof-simplification, and Lean 4 formalization
+        workflow using Lean v4.36.0, Mathlib4, and lake comparator tooling.
+      prompting_notes: >-
+        Synthesized and simplified four structural barrier theorems over one
+        unified vocabulary in strict 1-to-1 alignment between Lean 4 and
+        manuscript/main.tex, with automated verification of builds, axioms,
+        line endings, and PDF compilation.
+  notes: >-
+    Human maintainers reviewed scope and specification; AI assistance is
+    credited exclusively under automation.methods and in README.md
+    Acknowledgments.
+
+fidelity:
+  divergences: >-
+    Pillar 2 takes the operational causal floor HasLightConeFloor directly as
+    a hypothesis (the multi-qubit partial-trace decoupling lemma is prose-only
+    motivation). Proposition IV.7 verifies the finite-dimensional
+    matrix-kernel and pigeonhole steps in Lean 4 while the operational
+    circuit-to-channel reduction from the grouped-butterfly circuit is
+    prose-only. Proposition VI.2 verifies the algebraic matrix equivalence in
+    Lean 4 while the unique-solution cyclic linear circuit interpretation is
+    prose-only. Remark VI.1 gives qualitative spacetime certificate context
+    only. Minor bookkeeping bridges (truncated Nat subtraction, subtype layer
+    peeling, ComplexOrder scoping, and explicit motive annotations) are
+    logged in docs/formalization.md and Appendix A of manuscript/main.tex.
+
+review:
+  status: "author-verified"
+  reviewers:
+    - "Samuel Bevins"
+    - "Yunus Bidav"
+  notes: >-
+    Verified against Lean v4.36.0 with zero sorry/admit/custom axioms,
+    strict axiom footprint [propext, Classical.choice, Quot.sound], and
+    scripts/check_lean_sources.py validation.
+
+alignment:
+  namespace: "QLDPCEncodingBarriers"
+  statements:
+    - source: "Theorem III.2 (Syndrome-Inverter Density)"
+      lean: "QLDPCEncodingBarriers.syndrome_inverter_dense"
+      module: "QLDPCEncodingBarriers.SyndromeInverter"
+      status: "proved"
+    - source: "Theorem III.3 (Heavy-Column Concentration)"
+      lean: "QLDPCEncodingBarriers.syndrome_inverter_heavy_cols"
+      module: "QLDPCEncodingBarriers.SyndromeInverter"
+      status: "proved"
+    - source: "Proposition III.4 (No Coordinate-Projection Left-Inverse)"
+      lean: "QLDPCEncodingBarriers.no_coord_proj_left_inverse"
+      module: "QLDPCEncodingBarriers.SyndromeInverter"
+      status: "proved"
+    - source: "Theorem IV.4 (Capped Encoding Uncertainty)"
+      lean: "QLDPCEncodingBarriers.encoding_uncertainty_capped"
+      module: "QLDPCEncodingBarriers.EncodingUncertainty"
+      status: "proved"
+    - source: "Theorem IV.5 (Uncapped Encoding Uncertainty)"
+      lean: "QLDPCEncodingBarriers.encoding_uncertainty_uncapped"
+      module: "QLDPCEncodingBarriers.EncodingUncertainty"
+      status: "proved"
+    - source: "Proposition IV.6 (Two-Cut Uncertainty Bound)"
+      lean: "QLDPCEncodingBarriers.encoding_uncertainty_two_cut"
+      module: "QLDPCEncodingBarriers.EncodingUncertainty"
+      status: "proved"
+    - source: "Proposition IV.7(1) (Grouped-Butterfly Quantum Bottleneck, Algebraic Core)"
+      lean: "QLDPCEncodingBarriers.grouped_butterfly_bottleneck"
+      module: "QLDPCEncodingBarriers.EncodingUncertainty"
+      status: "proved"
+    - source: "Proposition IV.7(2) (Grouped-Butterfly Classical Bottleneck, Pigeonhole Core)"
+      lean: "QLDPCEncodingBarriers.grouped_butterfly_classical_bottleneck"
+      module: "QLDPCEncodingBarriers.EncodingUncertainty"
+      status: "proved"
+    - source: "Lemma V.1 (Cancellation Lemma)"
+      lean: "QLDPCEncodingBarriers.cancellation_lemma"
+      module: "QLDPCEncodingBarriers.CancellationAccumulate"
+      status: "proved"
+    - source: "Theorem V.5 (Accumulate Layer Bound)"
+      lean: "QLDPCEncodingBarriers.accumulate_layer_bound"
+      module: "QLDPCEncodingBarriers.CancellationAccumulate"
+      status: "proved"
+    - source: "Theorem VI.1 (Direct Richardson-Urbanke Gap)"
+      lean: "QLDPCEncodingBarriers.richardson_urbanke_gap"
+      module: "QLDPCEncodingBarriers.CertificateFeedback"
+      status: "proved"
+    - source: "Proposition VI.2 (Cyclic-Feedback Rewriting, Algebraic Core)"
+      lean: "QLDPCEncodingBarriers.cyclic_feedback_collapse"
+      module: "QLDPCEncodingBarriers.CertificateFeedback"
+      status: "proved"
+
+acknowledgements: >-
+  We thank the Mathlib4 community and the Lean FRO for open-source
+  verification tooling, and acknowledge the Gemini 4 Neon / Antigravity
+  multi-agent swarm for proof synthesis, simplification, and Lean 4
+  formalization assistance.

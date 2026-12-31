@@ -1,0 +1,20 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "QLDPCEncodingBarriers.syndrome_inverter_dense",
+    "QLDPCEncodingBarriers.syndrome_inverter_heavy_cols",
+    "QLDPCEncodingBarriers.no_coord_proj_left_inverse",
+    "QLDPCEncodingBarriers.encoding_uncertainty_capped",
+    "QLDPCEncodingBarriers.encoding_uncertainty_uncapped",
+    "QLDPCEncodingBarriers.encoding_uncertainty_two_cut",
+    "QLDPCEncodingBarriers.grouped_butterfly_bottleneck",
+    "QLDPCEncodingBarriers.grouped_butterfly_classical_bottleneck",
+    "QLDPCEncodingBarriers.cancellation_lemma",
+    "QLDPCEncodingBarriers.accumulate_layer_bound",
+    "QLDPCEncodingBarriers.richardson_urbanke_gap",
+    "QLDPCEncodingBarriers.cyclic_feedback_collapse"
+  ],
+  "definition_names": [],
+  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
+}
